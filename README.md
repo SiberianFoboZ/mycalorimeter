@@ -17,9 +17,10 @@
 ### Сборка APK на GitHub
 
 [Build and Release APK](https://github.com/SiberianFoboZ/mycalorimeter/actions/workflows/release.yml)
-запускается при каждом пуше в `main`. Откройте успешный запуск и скачайте
-в разделе **Artifacts** архив `MyCalorimeter-v…-signed`.
-Внутри находятся APK и его контрольная сумма SHA-256. Артефакт
+запускается при каждом пуше в `main`. Войдите в GitHub на телефоне, откройте
+успешный запуск и нажмите **Скачать MyCalorimeter** в сводке **Summary**.
+Подписанный файл `MyCalorimeter-v….apk` скачивается без ZIP. Там же указана
+контрольная сумма SHA-256. APK также доступен в разделе **Artifacts**. Артефакт
 `unsigned-intermediate` предназначен только для этапа подписи.
 
 Для [публикации релиза](https://github.com/SiberianFoboZ/mycalorimeter/releases)

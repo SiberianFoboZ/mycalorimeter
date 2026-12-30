@@ -70,7 +70,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: unsigned-intermediate
           path: app/build/outputs/apk/release/app-release-unsigned.apk
@@ -98,7 +98,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: unsigned-intermediate
           path: incoming
@@ -126,11 +126,23 @@ jobs:
           grep -Fxq "Signer #1 certificate SHA-256 digest: $SIGNER_SHA256" <<< "$report"
           sha256sum "MyCalorimeter-v$VERSION.apk" > "MyCalorimeter-v$VERSION.apk.sha256"
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload signed APK
+        id: signed
+        uses: actions/upload-artifact@v7
         with:
-          name: MyCalorimeter-v${{ env.VERSION }}-signed
-          path: MyCalorimeter-v*.apk*
+          path: MyCalorimeter-v${{ env.VERSION }}.apk
+          archive: false
           if-no-files-found: error
+
+      - name: Link APK in run summary
+        env:
+          APK_URL: ${{ steps.signed.outputs.artifact-url }}
+        run: |
+          {
+            echo "## [Скачать MyCalorimeter v$VERSION для Android (.apk)]($APK_URL)"
+            echo
+            echo "SHA-256: $(cut -d ' ' -f 1 "MyCalorimeter-v$VERSION.apk.sha256")"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish tagged APK
         if: env.RELEASE_TAG != ''
