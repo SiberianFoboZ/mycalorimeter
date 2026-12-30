@@ -109,19 +109,26 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
           fi
 
-      - name: Sign and verify APK
-        id: sign
+      - name: Sign APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PROPERTIES_BASE64: ${{ secrets.KEYSTORE_PROPERTIES_BASE64 }}
         run: |
           java .github/SignApk.java incoming/app-release-unsigned.apk "MyCalorimeter-v$VERSION.apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "MyCalorimeter-v$VERSION.apk"
+
+      - name: Verify release certificate
+        env:
+          SIGNER_SHA256: 30ee314889b5391c4dd0a73d53d98c43e4918ed267bc2945ca1a763cef51d4dd
+        run: |
+          report=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "MyCalorimeter-v$VERSION.apk")
+          echo "$report"
+          grep -Fxq "Number of signers: 1" <<< "$report"
+          grep -Fxq "Signer #1 certificate SHA-256 digest: $SIGNER_SHA256" <<< "$report"
           sha256sum "MyCalorimeter-v$VERSION.apk" > "MyCalorimeter-v$VERSION.apk.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MyCalorimeter-v${{ env.VERSION }}-${{ steps.sign.outputs.kind }}
+          name: MyCalorimeter-v${{ env.VERSION }}-signed
           path: MyCalorimeter-v*.apk*
           if-no-files-found: error
 
@@ -129,7 +136,6 @@ jobs:
         if: env.RELEASE_TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          SIGNING: ${{ steps.sign.outputs.kind }}
           BUILT_COMMIT: ${{ needs.build.outputs.commit }}
         run: |
           current=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
@@ -138,9 +144,7 @@ jobs:
             exit 1
           fi
           flags=()
-          if [[ "$SIGNING" == "test" ]]; then
-            flags+=(--prerelease --latest=false --notes "Тестовая подпись одноразовым ключом. Перед сменой сборки сохраните дневник в JSON. Обновление поверх APK с другой подписью невозможно.")
-          elif [[ "$RELEASE_TAG" == *-* ]]; then
+          if [[ "$RELEASE_TAG" == *-* ]]; then
             flags+=(--prerelease --latest=false)
           fi
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
